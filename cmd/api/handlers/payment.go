@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -22,6 +23,7 @@ type PaymentStore interface {
 	CreatePaymentAttempt(ctx context.Context, attempt *domain.PaymentAttempt) error
 	SaveRoutingDecision(ctx context.Context, decision *domain.RoutingDecision) error
 	GetRoutingRules(ctx context.Context, merchantID uuid.UUID) ([]domain.RoutingRule, error)
+	GetLatestSuccessfulAttempt(ctx context.Context, intentID uuid.UUID) (*domain.PaymentAttempt, error)
 }
 
 // PaymentHandler handles HTTP requests for payment operations.
@@ -350,7 +352,50 @@ func (h *PaymentHandler) Capture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate state transition
+	// Validate state transition is possible without applying it yet
+	if !domain.CanTransition(intent.Status, domain.PaymentStatusCaptured) {
+		writeJSON(w, http.StatusConflict, ErrorResponse{
+			Error:   "invalid_state",
+			Message: fmt.Sprintf("cannot transition from %s to captured", intent.Status),
+		})
+		return
+	}
+
+	// Get the successful payment attempt to retrieve the provider transaction ID
+	attempt, err := h.store.GetLatestSuccessfulAttempt(ctx, intent.ID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error:   "internal_error",
+			Message: "Failed to retrieve payment attempt for capture",
+		})
+		return
+	}
+
+	// Get the provider that handled the authorization
+	p, err := h.registry.Get(attempt.ProviderID)
+	if err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, ErrorResponse{
+			Error:   "provider_error",
+			Message: "Provider is unavailable for capture",
+		})
+		return
+	}
+
+	// Call the provider to capture the authorized funds
+	_, err = p.Capture(ctx, &provider.CaptureRequest{
+		TransactionID:  attempt.ProviderTransactionID,
+		Amount:         captureAmount,
+		IdempotencyKey: intent.IdempotencyKey,
+	})
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, ErrorResponse{
+			Error:   "provider_error",
+			Message: "Payment capture failed at provider",
+		})
+		return
+	}
+
+	// Provider capture succeeded - now apply the state transition
 	if err := domain.ApplyTransition(intent, domain.PaymentStatusCaptured); err != nil {
 		writeJSON(w, http.StatusConflict, ErrorResponse{
 			Error:   "invalid_state",

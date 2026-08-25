@@ -430,6 +430,24 @@ func (s *InMemoryStore) CreatePaymentAttempt(_ context.Context, attempt *domain.
 	return nil
 }
 
+// GetLatestSuccessfulAttempt retrieves the most recent successful payment attempt for an intent.
+func (s *InMemoryStore) GetLatestSuccessfulAttempt(_ context.Context, intentID uuid.UUID) (*domain.PaymentAttempt, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var latest *domain.PaymentAttempt
+	for _, attempt := range s.paymentAttempts {
+		if attempt.PaymentIntentID == intentID && attempt.Status == domain.AttemptStatusSucceeded {
+			if latest == nil || attempt.CreatedAt.After(latest.CreatedAt) {
+				latest = attempt
+			}
+		}
+	}
+	if latest == nil {
+		return nil, fmt.Errorf("no successful payment attempt found for intent %s", intentID)
+	}
+	return latest, nil
+}
+
 // CreateRefund stores a refund in memory.
 func (s *InMemoryStore) CreateRefund(_ context.Context, refund *domain.Refund) error {
 	s.mu.Lock()

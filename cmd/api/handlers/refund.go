@@ -184,7 +184,16 @@ func (h *RefundHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Update payment intent refunded amount
 	intent.RefundedAmount = totalRefunded
 	intent.UpdatedAt = now
-	_ = h.store.UpdatePaymentIntent(ctx, intent)
+	if err := h.store.UpdatePaymentIntent(ctx, intent); err != nil {
+		// The refund record was already created, so we return an error indicating
+		// that the refund exists but the intent update failed. This prevents
+		// stale RefundedAmount which could allow over-refunding.
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error:   "internal_error",
+			Message: "Refund created but failed to update payment intent refunded amount",
+		})
+		return
+	}
 
 	writeJSON(w, http.StatusCreated, toRefundResponse(refund))
 }

@@ -109,9 +109,6 @@ func main() {
 
 	// API v1 routes (with authentication)
 	r.Route("/v1", func(r chi.Router) {
-		// Auth middleware for all v1 routes except webhooks
-		r.Use(rateLimitMW.Middleware)
-
 		// Select API key validator based on environment.
 		// The devAPIKeyValidator is only allowed in development mode.
 		// In production, use a real validator that performs key lookups.
@@ -123,6 +120,10 @@ func main() {
 		}
 		authMW := middleware.NewAuthMiddleware(validator)
 		r.Use(authMW.Middleware)
+
+		// Rate limiting runs after auth so that GetMerchantContext can extract
+		// the authenticated merchant for per-merchant rate limiting.
+		r.Use(rateLimitMW.Middleware)
 
 		// Idempotency middleware for mutating operations
 		r.Use(idempotencyMW.Middleware)
