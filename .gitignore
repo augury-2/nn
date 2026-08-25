@@ -1,0 +1,29 @@
+# Environment
+.env
+*.pyc
+__pycache__/
+.venv/
+venv/
+
+# Data (contains client info — never commit)
+data/prospects.csv
+data/daily_activity.json
+data/revenue.json
+data/roi_*.json
+data/proposal_*.md
+data/proposal_data_*.json
+data/pipeline_report_*.txt
+
+# ChromaDB local storage
+chroma_db/
+
+# Logs
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

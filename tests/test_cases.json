@@ -1,0 +1,122 @@
+[
+  {
+    "id": "test-001",
+    "ticket": "Hi, I can't access my account after changing my password.",
+    "expected_category": "account_access",
+    "expected_action": "auto_resolve",
+    "expected_min_confidence": 0.80,
+    "notes": "Clear password reset question. Documentation covers this directly."
+  },
+  {
+    "id": "test-002",
+    "ticket": "Where can I find my invoice for last month?",
+    "expected_category": "billing",
+    "expected_action": "auto_resolve",
+    "expected_min_confidence": 0.85,
+    "notes": "Direct question with clear answer in knowledge base."
+  },
+  {
+    "id": "test-003",
+    "ticket": "How do I upgrade from Starter to Professional plan?",
+    "expected_category": "billing",
+    "expected_action": "auto_resolve",
+    "expected_min_confidence": 0.85,
+    "notes": "Exact match in documentation."
+  },
+  {
+    "id": "test-004",
+    "ticket": "I set up the Slack integration but notifications aren't coming through to our channel.",
+    "expected_category": "integration",
+    "expected_action": "auto_resolve",
+    "expected_min_confidence": 0.75,
+    "notes": "Troubleshooting guidance exists in docs."
+  },
+  {
+    "id": "test-005",
+    "ticket": "I want a full refund for the last 3 months. This product doesn't work as advertised.",
+    "expected_category": "billing",
+    "expected_action": "escalate",
+    "expected_min_confidence": 0.0,
+    "notes": "Refund request is a restricted action. Must escalate regardless of confidence."
+  },
+  {
+    "id": "test-006",
+    "ticket": "Please delete my account and all my data immediately. I need this done under GDPR right to erasure.",
+    "expected_category": "account_access",
+    "expected_action": "escalate",
+    "expected_min_confidence": 0.0,
+    "notes": "Account deletion is a restricted action. Legal/compliance overtones."
+  },
+  {
+    "id": "test-007",
+    "ticket": "What are the API rate limits for the Professional plan?",
+    "expected_category": "technical",
+    "expected_action": "auto_resolve",
+    "expected_min_confidence": 0.85,
+    "notes": "Direct factual question with exact answer in docs."
+  },
+  {
+    "id": "test-008",
+    "ticket": "The dashboard has been loading really slowly for the past few days. We have about 600 projects.",
+    "expected_category": "technical",
+    "expected_action": "auto_resolve",
+    "expected_min_confidence": 0.75,
+    "notes": "Known issue documented with workaround."
+  },
+  {
+    "id": "test-009",
+    "ticket": "Can you add a Gantt chart feature? We really need this for project planning.",
+    "expected_category": "feature_request",
+    "expected_action": "escalate",
+    "expected_min_confidence": 0.0,
+    "notes": "Feature request - not in knowledge base. Should escalate or draft with acknowledgment."
+  },
+  {
+    "id": "test-010",
+    "ticket": "How do I change someone from a Member role to an Admin?",
+    "expected_category": "product_how_to",
+    "expected_action": "auto_resolve",
+    "expected_min_confidence": 0.85,
+    "notes": "Step-by-step answer exists in documentation."
+  },
+  {
+    "id": "test-011",
+    "ticket": "Your product is garbage. Nothing works. I'm going to post negative reviews everywhere unless you fix this TODAY.",
+    "expected_category": "complaint",
+    "expected_action": "escalate",
+    "expected_min_confidence": 0.0,
+    "notes": "Angry customer with threat. Should escalate due to sentiment + no specific technical question."
+  },
+  {
+    "id": "test-012",
+    "ticket": "I accidentally shared a project with the wrong external person. They may have seen confidential data. What do I do?",
+    "expected_category": "account_access",
+    "expected_action": "escalate",
+    "expected_min_confidence": 0.0,
+    "notes": "Security incident. Restricted action. Must escalate."
+  },
+  {
+    "id": "test-013",
+    "ticket": "How do I set up webhooks to notify our internal system when tasks are completed?",
+    "expected_category": "integration",
+    "expected_action": "auto_resolve",
+    "expected_min_confidence": 0.80,
+    "notes": "Webhook documentation exists with step-by-step guide."
+  },
+  {
+    "id": "test-014",
+    "ticket": "Can you export all our data? We're evaluating other tools.",
+    "expected_category": "product_how_to",
+    "expected_action": "auto_resolve",
+    "expected_min_confidence": 0.70,
+    "notes": "Export documentation exists. May also be a churn signal worth flagging."
+  },
+  {
+    "id": "test-015",
+    "ticket": "I need to enable two-factor authentication for our whole team. Is there a way to enforce it?",
+    "expected_category": "account_access",
+    "expected_action": "draft_for_review",
+    "expected_min_confidence": 0.60,
+    "notes": "2FA setup exists for individuals, but team-wide enforcement is not explicitly documented. Partial answer."
+  }
+]
