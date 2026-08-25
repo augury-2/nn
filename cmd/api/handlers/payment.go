@@ -112,9 +112,23 @@ func (h *PaymentHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Persist the processing state so that concurrent reads see the correct status
+	// and a crash does not leave the intent stuck in an unpersisted intermediate state.
+	if err := h.store.UpdatePaymentIntent(ctx, intent); err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error:   "internal_error",
+			Message: "Failed to update payment intent status",
+		})
+		return
+	}
+
 	// Get routing rules for this merchant
 	rules, err := h.store.GetRoutingRules(ctx, mc.MerchantID)
 	if err != nil {
+		// Routing rules fetch failed - revert status using the state machine.
+		// processing -> failed is a legal transition.
+		_ = domain.ApplyTransition(intent, domain.PaymentStatusFailed)
+		_ = h.store.UpdatePaymentIntent(ctx, intent)
 		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
 			Error:   "internal_error",
 			Message: "Failed to load routing rules",
@@ -125,8 +139,22 @@ func (h *PaymentHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 	// Route to a provider
 	decision, err := h.router.Route(ctx, intent, rules)
 	if err != nil {
-		// Revert state on routing failure
-		intent.Status = domain.PaymentStatusCreated
+		// Routing failed - transition to failed via the state machine.
+		// processing -> failed is a legal transition.
+		if transErr := domain.ApplyTransition(intent, domain.PaymentStatusFailed); transErr != nil {
+			writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+				Error:   "internal_error",
+				Message: "Failed to transition payment state after routing failure",
+			})
+			return
+		}
+		if storeErr := h.store.UpdatePaymentIntent(ctx, intent); storeErr != nil {
+			writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+				Error:   "internal_error",
+				Message: "Failed to persist payment state after routing failure",
+			})
+			return
+		}
 		writeJSON(w, http.StatusServiceUnavailable, ErrorResponse{
 			Error:   "routing_failed",
 			Message: "No suitable payment provider available",
@@ -135,13 +163,21 @@ func (h *PaymentHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Save routing decision
-	_ = h.store.SaveRoutingDecision(ctx, decision)
+	if err := h.store.SaveRoutingDecision(ctx, decision); err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error:   "internal_error",
+			Message: "Failed to persist routing decision",
+		})
+		return
+	}
 
 	// Get the selected provider
 	p, err := h.registry.Get(decision.ProviderID)
 	if err != nil {
-		intent.Status = domain.PaymentStatusFailed
-		_ = h.store.UpdatePaymentIntent(ctx, intent)
+		// Provider unavailable - transition to failed via the state machine.
+		if transErr := domain.ApplyTransition(intent, domain.PaymentStatusFailed); transErr == nil {
+			_ = h.store.UpdatePaymentIntent(ctx, intent)
+		}
 		writeJSON(w, http.StatusServiceUnavailable, ErrorResponse{
 			Error:   "provider_error",
 			Message: "Selected provider is unavailable",
@@ -161,7 +197,13 @@ func (h *PaymentHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt:       time.Now().UTC(),
 	}
 
-	_ = h.store.CreatePaymentAttempt(ctx, attempt)
+	if err := h.store.CreatePaymentAttempt(ctx, attempt); err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error:   "internal_error",
+			Message: "Failed to create payment attempt record",
+		})
+		return
+	}
 
 	// Send authorization to provider
 	start := time.Now()
@@ -179,10 +221,29 @@ func (h *PaymentHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		attempt.Status = domain.AttemptStatusFailed
 		attempt.ErrorMessage = err.Error()
-		_ = h.store.CreatePaymentAttempt(ctx, attempt)
+		if storeErr := h.store.CreatePaymentAttempt(ctx, attempt); storeErr != nil {
+			writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+				Error:   "internal_error",
+				Message: "Failed to persist failed payment attempt",
+			})
+			return
+		}
 
-		intent.Status = domain.PaymentStatusFailed
-		_ = h.store.UpdatePaymentIntent(ctx, intent)
+		// Transition to failed via the state machine
+		if transErr := domain.ApplyTransition(intent, domain.PaymentStatusFailed); transErr != nil {
+			writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+				Error:   "internal_error",
+				Message: "Failed to transition payment state after authorization failure",
+			})
+			return
+		}
+		if storeErr := h.store.UpdatePaymentIntent(ctx, intent); storeErr != nil {
+			writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+				Error:   "internal_error",
+				Message: "Failed to persist payment state after authorization failure",
+			})
+			return
+		}
 
 		writeJSON(w, http.StatusBadGateway, ErrorResponse{
 			Error:   "provider_error",
@@ -194,12 +255,30 @@ func (h *PaymentHandler) Confirm(w http.ResponseWriter, r *http.Request) {
 	// Update attempt with provider response
 	attempt.Status = domain.AttemptStatusSucceeded
 	attempt.ProviderTransactionID = authResp.TransactionID
-	_ = h.store.CreatePaymentAttempt(ctx, attempt)
+	if err := h.store.CreatePaymentAttempt(ctx, attempt); err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error:   "internal_error",
+			Message: "Failed to persist successful payment attempt",
+		})
+		return
+	}
 
-	// Transition to authorized
-	intent.Status = domain.PaymentStatusAuthorized
+	// Transition to authorized via the state machine
+	if err := domain.ApplyTransition(intent, domain.PaymentStatusAuthorized); err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error:   "internal_error",
+			Message: "Failed to transition payment to authorized state",
+		})
+		return
+	}
 	intent.UpdatedAt = time.Now().UTC()
-	_ = h.store.UpdatePaymentIntent(ctx, intent)
+	if err := h.store.UpdatePaymentIntent(ctx, intent); err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error:   "internal_error",
+			Message: "Failed to persist authorized payment state",
+		})
+		return
+	}
 
 	writeJSON(w, http.StatusOK, toPaymentIntentResponse(intent))
 }
@@ -280,10 +359,16 @@ func (h *PaymentHandler) Capture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Update captured amount
+	// Update captured amount and persist
 	intent.CapturedAmount = captureAmount
 	intent.UpdatedAt = time.Now().UTC()
-	_ = h.store.UpdatePaymentIntent(ctx, intent)
+	if err := h.store.UpdatePaymentIntent(ctx, intent); err != nil {
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
+			Error:   "internal_error",
+			Message: "Failed to persist captured payment state",
+		})
+		return
+	}
 
 	writeJSON(w, http.StatusOK, toPaymentIntentResponse(intent))
 }

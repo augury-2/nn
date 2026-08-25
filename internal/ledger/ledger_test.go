@@ -80,6 +80,30 @@ func (s *memoryStore) SaveEntry(_ context.Context, entry *JournalEntry) error {
 	return nil
 }
 
+// SaveEntryWithBalances atomically saves a journal entry and updates all account
+// balances. In this in-memory implementation, the mutex provides atomicity.
+func (s *memoryStore) SaveEntryWithBalances(_ context.Context, entry *JournalEntry, deltas map[uuid.UUID]int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// Verify all accounts exist before making any changes
+	for accountID := range deltas {
+		if _, ok := s.accounts[accountID]; !ok {
+			return ErrAccountNotFound
+		}
+	}
+
+	// Save entry
+	s.entries = append(s.entries, *entry)
+
+	// Apply balance deltas
+	for accountID, delta := range deltas {
+		s.accounts[accountID].Balance += delta
+	}
+
+	return nil
+}
+
 func (s *memoryStore) GetEntries(_ context.Context, accountID uuid.UUID, _ EntryFilter) ([]JournalEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

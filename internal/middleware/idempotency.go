@@ -104,8 +104,15 @@ func (m *IdempotencyMiddleware) Middleware(next http.Handler) http.Handler {
 		// Lock the key to prevent concurrent processing
 		lockKey := cacheKey + ":lock"
 		locked, err := m.redis.SetNX(ctx, lockKey, "1", 30*time.Second).Result()
-		if err != nil || !locked {
-			// Another request is processing with this key
+		if err != nil {
+			// Redis is unavailable - fail open (like the rate limiter does).
+			// Allow the request through rather than blocking all idempotent requests.
+			next.ServeHTTP(w, r)
+			return
+		}
+		if !locked {
+			// Another request is actively processing with this key (Redis is healthy,
+			// lock was taken by another process).
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
 			_ = json.NewEncoder(w).Encode(map[string]string{

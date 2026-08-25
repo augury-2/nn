@@ -13,6 +13,7 @@ import (
 
 	"github.com/augury-2/nn/internal/domain"
 	"github.com/augury-2/nn/internal/provider"
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 )
 
@@ -60,6 +61,8 @@ func (a *Adapter) Name() string {
 }
 
 // Authorize initiates a payment authorization via Razorpay Orders API.
+// NOTE: This is a sandbox/stub response. In production, this would create a
+// Razorpay Order via POST /v1/orders and return the real order ID.
 func (a *Adapter) Authorize(ctx context.Context, req *provider.AuthorizeRequest) (*provider.AuthorizeResponse, error) {
 	if a.config.KeyID == "" || a.config.KeySecret == "" {
 		return nil, &domain.ProviderError{
@@ -71,11 +74,14 @@ func (a *Adapter) Authorize(ctx context.Context, req *provider.AuthorizeRequest)
 		}
 	}
 
-	// In production, this would create a Razorpay Order via POST /v1/orders
 	_ = ctx
 
+	// Generate a transaction ID so webhook lookup can correlate responses.
+	// In production, this would come from the Razorpay API response (order_id).
+	txnID := "order_" + uuid.New().String()
+
 	return &provider.AuthorizeResponse{
-		TransactionID: "",
+		TransactionID: txnID,
 		Status:        "created",
 		Amount:        req.Amount,
 		Currency:      req.Currency,

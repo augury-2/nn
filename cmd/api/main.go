@@ -112,9 +112,16 @@ func main() {
 		// Auth middleware for all v1 routes except webhooks
 		r.Use(rateLimitMW.Middleware)
 
-		// The auth middleware uses a no-op validator in development
-		// In production, this would validate against the database
-		authMW := middleware.NewAuthMiddleware(&devAPIKeyValidator{})
+		// Select API key validator based on environment.
+		// The devAPIKeyValidator is only allowed in development mode.
+		// In production, use a real validator that performs key lookups.
+		var validator middleware.APIKeyValidator
+		if getEnv("APP_ENV", "development") == "development" {
+			validator = &devAPIKeyValidator{}
+		} else {
+			validator = &productionAPIKeyValidator{}
+		}
+		authMW := middleware.NewAuthMiddleware(validator)
 		r.Use(authMW.Middleware)
 
 		// Idempotency middleware for mutating operations
@@ -179,12 +186,11 @@ func main() {
 }
 
 // devAPIKeyValidator is a development-mode API key validator.
-// In production, this would validate against the database.
+// It accepts any non-empty bearer token and returns a hardcoded merchant context.
+// This validator MUST only be used when APP_ENV=development.
 type devAPIKeyValidator struct{}
 
 func (v *devAPIKeyValidator) ValidateKey(_ context.Context, keyHash string) (*middleware.MerchantContext, error) {
-	// In development mode, accept any non-empty key
-	// In production, this would lookup the key hash in the database
 	if keyHash == "" {
 		return nil, fmt.Errorf("empty key")
 	}
@@ -194,6 +200,18 @@ func (v *devAPIKeyValidator) ValidateKey(_ context.Context, keyHash string) (*mi
 		KeyID:      uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 		Scopes:     []string{"payments:read", "payments:write", "refunds:read", "refunds:write"},
 	}, nil
+}
+
+// productionAPIKeyValidator enforces real API key validation.
+// It rejects all requests until a real key lookup implementation is provided,
+// preventing accidental deployment with development-mode authentication.
+type productionAPIKeyValidator struct{}
+
+func (v *productionAPIKeyValidator) ValidateKey(_ context.Context, _ string) (*middleware.MerchantContext, error) {
+	// TODO: Implement real API key lookup against the database.
+	// Until a real implementation is provided, reject all requests to prevent
+	// running in production without proper authentication.
+	return nil, fmt.Errorf("production API key validation not yet implemented: configure a real key store")
 }
 
 func getEnv(key, defaultValue string) string {

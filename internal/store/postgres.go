@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync"
 
@@ -215,7 +216,7 @@ func (s *PostgresStore) SaveRoutingDecision(ctx context.Context, decision *domai
 // GetRoutingRules retrieves active routing rules for a merchant.
 func (s *PostgresStore) GetRoutingRules(ctx context.Context, merchantID uuid.UUID) ([]domain.RoutingRule, error) {
 	query := `
-		SELECT id, merchant_id, name, priority, type, is_active, created_at, updated_at
+		SELECT id, merchant_id, name, priority, type, conditions, is_active, created_at, updated_at
 		FROM routing_rules
 		WHERE merchant_id = $1 AND is_active = true
 		ORDER BY priority ASC
@@ -229,12 +230,19 @@ func (s *PostgresStore) GetRoutingRules(ctx context.Context, merchantID uuid.UUI
 	var rules []domain.RoutingRule
 	for rows.Next() {
 		var rule domain.RoutingRule
+		var conditionsJSON []byte
 		err := rows.Scan(
 			&rule.ID, &rule.MerchantID, &rule.Name, &rule.Priority,
-			&rule.Type, &rule.IsActive, &rule.CreatedAt, &rule.UpdatedAt,
+			&rule.Type, &conditionsJSON, &rule.IsActive, &rule.CreatedAt, &rule.UpdatedAt,
 		)
 		if err != nil {
 			return nil, err
+		}
+		// Unmarshal the JSONB conditions column into the Conditions field
+		if len(conditionsJSON) > 0 {
+			if err := json.Unmarshal(conditionsJSON, &rule.Conditions); err != nil {
+				return nil, fmt.Errorf("failed to unmarshal conditions for rule %s: %w", rule.ID, err)
+			}
 		}
 		rules = append(rules, rule)
 	}

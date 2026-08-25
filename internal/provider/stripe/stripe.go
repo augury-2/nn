@@ -9,10 +9,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/augury-2/nn/internal/domain"
 	"github.com/augury-2/nn/internal/provider"
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 )
 
@@ -59,6 +61,8 @@ func (a *Adapter) Name() string {
 }
 
 // Authorize initiates a payment authorization via Stripe PaymentIntents API.
+// NOTE: This is a sandbox/stub response. In production, this would make an HTTP POST
+// to /v1/payment_intents with the appropriate parameters.
 func (a *Adapter) Authorize(ctx context.Context, req *provider.AuthorizeRequest) (*provider.AuthorizeResponse, error) {
 	if a.config.APIKey == "" {
 		return nil, &domain.ProviderError{
@@ -70,12 +74,14 @@ func (a *Adapter) Authorize(ctx context.Context, req *provider.AuthorizeRequest)
 		}
 	}
 
-	// In production, this would make an HTTP POST to /v1/payment_intents
-	// with the appropriate parameters. The structure is ready for real API calls.
 	_ = ctx
 
+	// Generate a transaction ID so webhook lookup can correlate responses.
+	// In production, this would come from the Stripe API response.
+	txnID := "pi_" + uuid.New().String()
+
 	return &provider.AuthorizeResponse{
-		TransactionID: "",
+		TransactionID: txnID,
 		Status:        "requires_capture",
 		Amount:        req.Amount,
 		Currency:      req.Currency,
@@ -151,6 +157,8 @@ func (a *Adapter) GetTransaction(ctx context.Context, transactionID string) (*pr
 }
 
 // VerifyWebhook verifies a Stripe webhook signature and parses the event.
+// Stripe uses the signature format: t=<timestamp>,v1=<hmac>
+// where HMAC input is "<timestamp>.<payload>" signed with the webhook secret.
 func (a *Adapter) VerifyWebhook(ctx context.Context, payload []byte, signature string) (*provider.WebhookEvent, error) {
 	_ = ctx
 
@@ -164,12 +172,33 @@ func (a *Adapter) VerifyWebhook(ctx context.Context, payload []byte, signature s
 		}
 	}
 
-	// Verify HMAC-SHA256 signature
+	// Parse the Stripe signature header: t=<timestamp>,v1=<signature>
+	var timestamp, v1Sig string
+	parts := strings.Split(signature, ",")
+	for _, part := range parts {
+		kv := strings.SplitN(part, "=", 2)
+		if len(kv) != 2 {
+			continue
+		}
+		switch kv[0] {
+		case "t":
+			timestamp = kv[1]
+		case "v1":
+			v1Sig = kv[1]
+		}
+	}
+
+	if timestamp == "" || v1Sig == "" {
+		return nil, fmt.Errorf("%w: malformed stripe signature header (expected t=...,v1=...)", domain.ErrWebhookVerificationFailed)
+	}
+
+	// Compute expected signature: HMAC-SHA256 of "<timestamp>.<payload>"
+	signedPayload := timestamp + "." + string(payload)
 	mac := hmac.New(sha256.New, []byte(a.config.WebhookSecret))
-	mac.Write(payload)
+	mac.Write([]byte(signedPayload))
 	expectedSig := hex.EncodeToString(mac.Sum(nil))
 
-	if !hmac.Equal([]byte(signature), []byte(expectedSig)) {
+	if !hmac.Equal([]byte(v1Sig), []byte(expectedSig)) {
 		return nil, fmt.Errorf("%w: invalid stripe webhook signature", domain.ErrWebhookVerificationFailed)
 	}
 

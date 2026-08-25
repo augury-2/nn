@@ -101,6 +101,11 @@ type Store interface {
 	GetAccountByName(ctx context.Context, merchantID uuid.UUID, name, currency string) (*LedgerAccount, error)
 	UpdateBalance(ctx context.Context, accountID uuid.UUID, delta int64) error
 	SaveEntry(ctx context.Context, entry *JournalEntry) error
+	// SaveEntryWithBalances atomically persists a journal entry and updates all
+	// affected account balances in a single transaction. The deltas map contains
+	// accountID -> balance delta pairs. Implementations must ensure that either
+	// all writes succeed or none do (all-or-nothing semantics).
+	SaveEntryWithBalances(ctx context.Context, entry *JournalEntry, deltas map[uuid.UUID]int64) error
 	GetEntries(ctx context.Context, accountID uuid.UUID, filter EntryFilter) ([]JournalEntry, error)
 }
 
@@ -180,7 +185,7 @@ func (l *Ledger) RecordEntry(ctx context.Context, req JournalEntryRequest) (*Jou
 		CreatedAt:     now,
 	}
 
-	// Lock to ensure atomic balance updates
+	// Lock to ensure atomic balance updates within this process.
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -203,20 +208,21 @@ func (l *Ledger) RecordEntry(ctx context.Context, req JournalEntryRequest) (*Jou
 		entry.Lines = append(entry.Lines, line)
 	}
 
-	// Persist the entry
-	if err := l.store.SaveEntry(ctx, entry); err != nil {
-		return nil, err
-	}
-
-	// Update account balances
+	// Calculate balance deltas for each account
+	deltas := make(map[uuid.UUID]int64, len(entry.Lines))
 	for _, line := range entry.Lines {
 		delta := line.Amount
 		if line.Type == Credit {
 			delta = -delta
 		}
-		if err := l.store.UpdateBalance(ctx, line.AccountID, delta); err != nil {
-			return nil, err
-		}
+		deltas[line.AccountID] += delta
+	}
+
+	// Persist the entry and update balances atomically.
+	// This ensures that a crash between SaveEntry and balance updates
+	// cannot leave the ledger in an inconsistent state.
+	if err := l.store.SaveEntryWithBalances(ctx, entry, deltas); err != nil {
+		return nil, err
 	}
 
 	return entry, nil
