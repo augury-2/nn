@@ -1,0 +1,56 @@
+# Fly.io Configuration - Free Tier (3 shared VMs)
+# Deploy with: fly launch && fly deploy
+# Docs: https://fly.io/docs/reference/configuration/
+
+app = "payos-api"
+primary_region = "iad"  # US East (Virginia)
+
+[build]
+  dockerfile = "deploy/docker/Dockerfile"
+
+[env]
+  APP_ENV = "production"
+  APP_PORT = "8080"
+  APP_LOG_LEVEL = "info"
+  DB_PORT = "5432"
+  DB_NAME = "payos"
+  DB_SSL_MODE = "require"
+  DB_MAX_OPEN_CONNS = "5"
+  DB_MAX_IDLE_CONNS = "2"
+  REDIS_PORT = "6379"
+  REDIS_TLS = "true"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "requests"
+    hard_limit = 250
+    soft_limit = 200
+
+[[http_service.checks]]
+  grace_period = "10s"
+  interval = "30s"
+  method = "GET"
+  path = "/health"
+  protocol = "http"
+  timeout = "5s"
+
+[checks]
+  [checks.health]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    port = 8080
+    protocol = "http"
+    timeout = "5s"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 256

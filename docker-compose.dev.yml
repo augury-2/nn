@@ -1,0 +1,73 @@
+# Lightweight Docker Compose for Local Development
+# Only runs infrastructure services - you run the Go API and dashboard natively
+#
+# Usage:
+#   docker compose -f docker-compose.dev.yml up -d
+#   go run ./cmd/api/          # in another terminal
+#   cd dashboard && npm run dev  # in another terminal
+
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: payos-dev-postgres
+    environment:
+      POSTGRES_USER: payos
+      POSTGRES_PASSWORD: payos_dev
+      POSTGRES_DB: payos
+    ports:
+      - "5432:5432"
+    volumes:
+      - dev_postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payos"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: payos-dev-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - dev_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Optional: pgAdmin for database inspection
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: payos-dev-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@payos.dev
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_LISTEN_PORT: 5050
+    ports:
+      - "5050:5050"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - tools  # Only starts with: docker compose --profile tools up
+
+  # Optional: RedisInsight for Redis inspection
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: payos-dev-redisinsight
+    ports:
+      - "5540:5540"
+    depends_on:
+      redis:
+        condition: service_healthy
+    profiles:
+      - tools  # Only starts with: docker compose --profile tools up
+
+volumes:
+  dev_postgres_data:
+  dev_redis_data:
