@@ -2,7 +2,7 @@
   "id": "FEAT-005",
   "type": "feat",
   "description": "Implement database schema (SQL migrations), ledger system, reconciliation engine, OpenAPI specification, and unit tests for core payment logic",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Create migrations/001_initial_schema.sql - Complete database schema with all tables: organizations, merchants, users, api_keys, customers, payment_methods, payment_intents, payment_attempts, payments, refunds, disputes, providers, provider_accounts, provider_transactions, routing_rules, routing_decisions, webhook_events, event_log, settlements, settlement_lines, reconciliation_records, risk_events, fraud_decisions, ledger_accounts, journal_entries, journal_lines, audit_log. Include all PKs, FKs, indexes, constraints, and comments",
     "Create migrations/002_seed_providers.sql - Seed data for supported providers (Stripe, Razorpay, Cashfree, PayU, Adyen)",
@@ -30,5 +30,5 @@
     "Validate OpenAPI spec file exists and is well-formed YAML"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All tests pass. go build ./... and go test ./... both succeed. Middleware tests have ~3.5s delay due to Redis connection timeout (expected since no Redis server is running in test env). The middleware tests validate HTTP handler logic and hash functions without requiring a live Redis instance."
 }
