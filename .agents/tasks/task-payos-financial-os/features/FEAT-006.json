@@ -2,7 +2,7 @@
   "id": "FEAT-006",
   "type": "feat",
   "description": "Implement Next.js dashboard application with TypeScript, merchant dashboard pages (transaction explorer, routing dashboard, reconciliation, analytics), and integrate with the Go API",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Create dashboard/package.json with Next.js 14, React 18, TypeScript, Tailwind CSS, shadcn/ui dependencies",
     "Create dashboard/tsconfig.json, dashboard/next.config.js, dashboard/tailwind.config.ts, dashboard/postcss.config.js",
