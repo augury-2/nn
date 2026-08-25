@@ -2,7 +2,7 @@
   "id": "FEAT-004",
   "type": "feat",
   "description": "Implement Go backend core: domain models, payment state machine, payment intent/attempt lifecycle, idempotency middleware, provider adapter interface, and API handlers for payment operations",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Create internal/domain/models.go - All core domain types: Organization, Merchant, User, APIKey, Customer, PaymentMethod, PaymentIntent, PaymentAttempt, Payment, Refund, Dispute, Provider, ProviderAccount, ProviderTransaction, RoutingRule, RoutingDecision, WebhookEvent, EventLog, Settlement, ReconciliationRecord, RiskEvent, LedgerAccount, JournalEntry, JournalLine, AuditLog",
     "Create internal/domain/payment_state.go - Payment state machine with legal transitions, validation, transition guards (prevent double capture, double refund, etc.)",
