@@ -2,7 +2,7 @@
   "id": "FEAT-004",
   "type": "feat",
   "description": "Implement Go backend core: domain models, payment state machine, payment intent/attempt lifecycle, idempotency middleware, provider adapter interface, and API handlers for payment operations",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     "Create internal/domain/models.go - All core domain types: Organization, Merchant, User, APIKey, Customer, PaymentMethod, PaymentIntent, PaymentAttempt, Payment, Refund, Dispute, Provider, ProviderAccount, ProviderTransaction, RoutingRule, RoutingDecision, WebhookEvent, EventLog, Settlement, ReconciliationRecord, RiskEvent, LedgerAccount, JournalEntry, JournalLine, AuditLog",
     "Create internal/domain/payment_state.go - Payment state machine with legal transitions, validation, transition guards (prevent double capture, double refund, etc.)",
@@ -43,5 +43,5 @@
     "Run: cd /projects/sandbox/nn && go vet ./..."
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "All 23 Go source files created and compiling cleanly. Added dependencies: chi/v5, google/uuid, shopspring/decimal, redis/go-redis/v9, jackc/pgx/v5. go.mod upgraded to Go 1.25.0 automatically by go get. InMemoryStore provided alongside PostgresStore for development/testing without database dependency."
 }
