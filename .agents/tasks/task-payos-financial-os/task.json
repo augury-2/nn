@@ -1,0 +1,7 @@
+{
+  "task_id": "task-payos-financial-os",
+  "task_description": "Build PAYOS - a programmable financial operating system for internet businesses. Replace existing SupportNex content with comprehensive documentation (covering all 57 parts of company strategy, architecture, regulatory, competitive analysis) and working production-oriented code (Go backend, Next.js frontend, Docker, Terraform, CI/CD, database schemas, provider adapters, routing engine, webhook architecture, dashboard).",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005", "FEAT-006"],
+  "blocked_reason": null
+}

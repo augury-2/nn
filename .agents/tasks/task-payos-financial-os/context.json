@@ -1,0 +1,16 @@
+{
+  "project_type": "Fintech infrastructure platform - payment orchestration and financial operating system",
+  "language": "Go (backend), TypeScript/React/Next.js (frontend), SQL (database), HCL (Terraform)",
+  "build_system": "Go modules, npm/pnpm, Docker, Make",
+  "test_framework": "Go testing package, Jest for frontend, integration tests with Docker Compose",
+  "build_command": "make build (after project setup)",
+  "test_command": "make test (after project setup)",
+  "verification_instructions": "1. Check Go code compiles: go build ./... 2. Check frontend builds: cd dashboard && npm run build 3. Run unit tests: go test ./... 4. Validate Docker: docker build",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "This is a greenfield project replacing existing SupportNex content. All existing files will be removed and replaced with PAYOS project structure.",
+  "environment_constraints": "Network access available via gateway. GitHub accessible via gh CLI. Go, Node.js should be available or installable.",
+  "contribution_requirements": "Production-oriented, typed, testable code. No fake integrations. Security-first design. Financial correctness paramount.",
+  "key_patterns": "Go services with clean architecture, provider adapter pattern, event-driven architecture, double-entry ledger, state machine for payments",
+  "relevant_files": ["All files will be new - replacing entire repository content"],
+  "directory_structure": "Will be organized as: /docs (comprehensive documentation), /cmd (Go service entry points), /internal (Go packages), /pkg (shared libraries), /api (OpenAPI specs), /dashboard (Next.js frontend), /deploy (Docker, Terraform, k8s), /scripts (utilities), /tests (integration tests)"
+}

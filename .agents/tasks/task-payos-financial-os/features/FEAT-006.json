@@ -1,0 +1,38 @@
+{
+  "id": "FEAT-006",
+  "type": "feat",
+  "description": "Implement Next.js dashboard application with TypeScript, merchant dashboard pages (transaction explorer, routing dashboard, reconciliation, analytics), and integrate with the Go API",
+  "status": "pending",
+  "steps": [
+    "Create dashboard/package.json with Next.js 14, React 18, TypeScript, Tailwind CSS, shadcn/ui dependencies",
+    "Create dashboard/tsconfig.json, dashboard/next.config.js, dashboard/tailwind.config.ts, dashboard/postcss.config.js",
+    "Create dashboard/src/app/layout.tsx - Root layout with sidebar navigation",
+    "Create dashboard/src/app/page.tsx - Executive dashboard with TPV, revenue, success rate, failed payments, recovered revenue, provider performance cards",
+    "Create dashboard/src/app/transactions/page.tsx - Transaction explorer showing payment attempts, provider, routing decision, response, latency, webhooks, refunds, disputes, settlement status",
+    "Create dashboard/src/app/routing/page.tsx - Routing dashboard showing provider success rates, costs, latency, failure categories, traffic distribution",
+    "Create dashboard/src/app/reconciliation/page.tsx - Reconciliation dashboard with matched/unmatched/pending/mismatch categories",
+    "Create dashboard/src/app/providers/page.tsx - Provider health and performance monitoring",
+    "Create dashboard/src/app/settings/page.tsx - API keys, routing rules configuration, webhook endpoints",
+    "Create dashboard/src/components/ui/ - Reusable UI components: Card, Table, Chart, Badge, Button, Dialog, Input, Select",
+    "Create dashboard/src/components/charts/ - Chart components for payment metrics visualization",
+    "Create dashboard/src/lib/api.ts - API client for communicating with PAYOS Go backend",
+    "Create dashboard/src/lib/types.ts - TypeScript type definitions matching the Go domain models",
+    "Create dashboard/Dockerfile - Production Dockerfile for the dashboard",
+    "Update docker-compose.yml to include the dashboard service"
+  ],
+  "acceptance_criteria": [
+    "dashboard/package.json has all required dependencies",
+    "TypeScript compiles without errors",
+    "All page components render valid JSX",
+    "API client types match the OpenAPI specification",
+    "Dashboard Dockerfile builds successfully",
+    "UI components follow enterprise design patterns (not a Stripe clone)"
+  ],
+  "verification": [
+    "Verify TypeScript types are valid by checking tsconfig and type definitions",
+    "Verify all page files exist and export valid React components",
+    "Verify package.json has proper build script"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

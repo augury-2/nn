@@ -1,29 +1,65 @@
-# Environment
+# Binaries
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Go build cache
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Vendor directory (if using vendor mode)
+# vendor/
+
+# Environment files
 .env
-*.pyc
-__pycache__/
-.venv/
-venv/
+.env.local
+.env.*.local
 
-# Data (contains client info — never commit)
-data/prospects.csv
-data/daily_activity.json
-data/revenue.json
-data/roi_*.json
-data/proposal_*.md
-data/proposal_data_*.json
-data/pipeline_report_*.txt
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
 
-# ChromaDB local storage
-chroma_db/
-
-# Logs
-logs/
-
-# OS
+# OS files
 .DS_Store
 Thumbs.db
 
-# IDE
-.vscode/
-.idea/
+# Node.js (dashboard)
+dashboard/node_modules/
+dashboard/.next/
+dashboard/out/
+
+# Docker
+.docker/
+
+# Terraform
+deploy/terraform/.terraform/
+deploy/terraform/*.tfstate
+deploy/terraform/*.tfstate.backup
+deploy/terraform/.terraform.lock.hcl
+deploy/terraform/*.tfvars
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+
+# Generated files
+*.gen.go
+
+# Database
+*.sql.bak
+
+# Test artifacts
+tests/integration/coverage/
+tests/e2e/results/

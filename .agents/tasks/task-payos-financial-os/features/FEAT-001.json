@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-001",
+  "type": "chore",
+  "description": "Clean existing SupportNex content and establish PAYOS repository structure with foundational files (README, Makefile, go.mod, package.json, Docker setup, CI/CD, .gitignore, directory skeleton)",
+  "status": "in_progress",
+  "steps": [
+    "Remove all existing SupportNex files: agent.py, config.py, demo.py, demo_simple.py, knowledge_store.py, mock_agent.py, requirements.txt, run_demo.py, .env.example, and directories: docs/, knowledge_base/, tests/, tools/, website/",
+    "Create top-level project files: README.md (PAYOS overview), Makefile, .gitignore, .env.example, LICENSE",
+    "Create Go module: go.mod with module github.com/augury-2/nn",
+    "Create directory skeleton: cmd/api/, cmd/worker/, internal/domain/, internal/provider/, internal/routing/, internal/webhook/, internal/ledger/, internal/reconciliation/, internal/risk/, pkg/payos/, api/, dashboard/, deploy/docker/, deploy/terraform/, deploy/k8s/, scripts/, tests/integration/, tests/e2e/, docs/",
+    "Create Dockerfile for Go API service",
+    "Create docker-compose.yml with PostgreSQL, Redis, and the API service",
+    "Create .github/workflows/ci.yml with Go build, test, lint, and Docker build steps",
+    "Create deploy/terraform/main.tf with basic AWS provider setup and placeholder modules"
+  ],
+  "acceptance_criteria": [
+    "No SupportNex files remain in the repository",
+    "go.mod exists and is valid",
+    "Makefile has build, test, lint, docker-build targets",
+    "docker-compose.yml defines postgres, redis, and api services",
+    "CI workflow file exists with Go and Docker steps",
+    "Directory structure matches the planned layout"
+  ],
+  "verification": [
+    "Confirm no old SupportNex files exist with: ls agent.py 2>&1 | grep -q 'No such file'",
+    "Confirm go.mod is valid Go module file",
+    "Confirm Makefile exists with expected targets"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

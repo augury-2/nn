@@ -1,0 +1,47 @@
+{
+  "id": "FEAT-004",
+  "type": "feat",
+  "description": "Implement Go backend core: domain models, payment state machine, payment intent/attempt lifecycle, idempotency middleware, provider adapter interface, and API handlers for payment operations",
+  "status": "pending",
+  "steps": [
+    "Create internal/domain/models.go - All core domain types: Organization, Merchant, User, APIKey, Customer, PaymentMethod, PaymentIntent, PaymentAttempt, Payment, Refund, Dispute, Provider, ProviderAccount, ProviderTransaction, RoutingRule, RoutingDecision, WebhookEvent, EventLog, Settlement, ReconciliationRecord, RiskEvent, LedgerAccount, JournalEntry, JournalLine, AuditLog",
+    "Create internal/domain/payment_state.go - Payment state machine with legal transitions, validation, transition guards (prevent double capture, double refund, etc.)",
+    "Create internal/domain/errors.go - Domain error types for payment failures, provider errors, validation errors",
+    "Create internal/provider/provider.go - Provider adapter interface definition with methods: Authorize, Capture, Refund, GetTransaction, HandleWebhook, HealthCheck",
+    "Create internal/provider/stripe/stripe.go - Stripe adapter implementing the provider interface (with clear TODOs for real API calls, structured for real credentials)",
+    "Create internal/provider/razorpay/razorpay.go - Razorpay adapter implementing the provider interface",
+    "Create internal/provider/registry.go - Provider registry for managing adapter instances",
+    "Create internal/routing/router.go - Routing engine interface and rule-based implementation that selects providers based on rules (country, currency, amount, provider health)",
+    "Create internal/routing/rules.go - Routing rule definitions and evaluation logic",
+    "Create internal/webhook/handler.go - Webhook processing: signature verification, deduplication, persistence, event dispatch",
+    "Create internal/webhook/processor.go - Webhook event processor with idempotency and dead-letter queue support",
+    "Create internal/middleware/idempotency.go - Idempotency-Key middleware using Redis for deduplication",
+    "Create internal/middleware/auth.go - API key authentication middleware",
+    "Create internal/middleware/ratelimit.go - Rate limiting middleware",
+    "Create cmd/api/main.go - API server entry point with HTTP router setup, middleware chain, graceful shutdown",
+    "Create cmd/api/handlers/payment_intent.go - HTTP handlers for POST/GET /v1/payment-intents",
+    "Create cmd/api/handlers/payment.go - HTTP handlers for POST /v1/payments/{id}/confirm, /capture",
+    "Create cmd/api/handlers/refund.go - HTTP handlers for POST/GET /v1/refunds",
+    "Create cmd/api/handlers/provider.go - HTTP handlers for GET /v1/providers, /v1/providers/{id}/health",
+    "Create cmd/api/handlers/routing.go - HTTP handlers for POST /v1/routing-rules, GET /v1/routing-decisions",
+    "Create cmd/api/handlers/webhook.go - Webhook ingestion endpoint for provider callbacks",
+    "Create internal/store/postgres.go - PostgreSQL store interface and implementation for payment persistence",
+    "Create internal/store/redis.go - Redis store for idempotency keys, caching, rate limiting"
+  ],
+  "acceptance_criteria": [
+    "All Go files compile without errors (go build ./...)",
+    "Domain models cover all entities from the domain model specification",
+    "State machine enforces legal transitions and prevents illegal ones",
+    "Provider interface is clean and extensible - new providers can be added without modifying core",
+    "Routing engine supports rule-based provider selection",
+    "Webhook handler includes signature verification and deduplication",
+    "Idempotency middleware prevents duplicate financial mutations",
+    "API handlers follow RESTful conventions with proper error responses"
+  ],
+  "verification": [
+    "Run: cd /projects/sandbox/nn && go build ./...",
+    "Run: cd /projects/sandbox/nn && go vet ./..."
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}
