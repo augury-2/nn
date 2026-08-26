@@ -1,0 +1,1098 @@
+openapi: "3.0.3"
+info:
+  title: PAYOS API
+  version: "1.0.0"
+  description: |
+    PAYOS Payment Orchestration Platform API.
+    
+    PAYOS provides intelligent payment routing, multi-provider orchestration,
+    and financial operations for businesses processing payments across multiple
+    payment gateways.
+  contact:
+    name: PAYOS Engineering
+    email: engineering@payos.io
+  license:
+    name: Proprietary
+    url: https://payos.io/terms
+
+servers:
+  - url: https://sandbox.payos.io/v1
+    description: Sandbox environment for testing
+  - url: https://api.payos.io/v1
+    description: Production environment
+
+security:
+  - ApiKeyAuth: []
+
+tags:
+  - name: Payment Intents
+    description: Create and manage payment intents
+  - name: Payments
+    description: Confirm and capture payments
+  - name: Refunds
+    description: Create and manage refunds
+  - name: Providers
+    description: Payment provider management and health
+  - name: Routing
+    description: Routing rules and decisions
+  - name: Transactions
+    description: Transaction history and details
+  - name: Settlements
+    description: Provider settlement data
+  - name: Webhooks
+    description: Webhook event registration
+
+paths:
+  /v1/payment-intents:
+    post:
+      operationId: createPaymentIntent
+      summary: Create a payment intent
+      description: |
+        Creates a new payment intent representing the intention to collect a payment.
+        The payment intent will be routed to the optimal provider based on configured rules.
+      tags:
+        - Payment Intents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentIntentRequest"
+            example:
+              amount: 50000
+              currency: "USD"
+              description: "Order #12345"
+              customer_id: "cust_abc123"
+              metadata:
+                order_id: "order_12345"
+              idempotency_key: "idem_unique_key_123"
+      responses:
+        "201":
+          description: Payment intent created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentIntent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /v1/payment-intents/{id}:
+    get:
+      operationId: getPaymentIntent
+      summary: Retrieve a payment intent
+      description: Retrieves the details of a payment intent by its ID.
+      tags:
+        - Payment Intents
+      parameters:
+        - $ref: "#/components/parameters/PaymentIntentId"
+      responses:
+        "200":
+          description: Payment intent details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentIntent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/payments/{id}/confirm:
+    post:
+      operationId: confirmPayment
+      summary: Confirm a payment
+      description: |
+        Confirms a payment intent, initiating the authorization process
+        with the selected provider.
+      tags:
+        - Payments
+      parameters:
+        - $ref: "#/components/parameters/PaymentId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmPaymentRequest"
+      responses:
+        "200":
+          description: Payment confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/payments/{id}/capture:
+    post:
+      operationId: capturePayment
+      summary: Capture an authorized payment
+      description: |
+        Captures a previously authorized payment. Optionally specify a partial
+        amount to capture less than the authorized amount.
+      tags:
+        - Payments
+      parameters:
+        - $ref: "#/components/parameters/PaymentId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CapturePaymentRequest"
+            example:
+              amount: 50000
+      responses:
+        "200":
+          description: Payment captured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/refunds:
+    post:
+      operationId: createRefund
+      summary: Create a refund
+      description: |
+        Creates a refund against a captured payment. Supports full and partial refunds.
+      tags:
+        - Refunds
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRefundRequest"
+            example:
+              payment_id: "pay_abc123"
+              amount: 25000
+              reason: "Customer requested refund"
+              idempotency_key: "refund_unique_key"
+      responses:
+        "201":
+          description: Refund created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refund"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /v1/refunds/{id}:
+    get:
+      operationId: getRefund
+      summary: Retrieve a refund
+      description: Retrieves the details of a refund by its ID.
+      tags:
+        - Refunds
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Refund ID
+      responses:
+        "200":
+          description: Refund details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refund"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/providers:
+    get:
+      operationId: listProviders
+      summary: List payment providers
+      description: Returns a list of configured payment providers and their status.
+      tags:
+        - Providers
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, inactive, maintenance]
+          description: Filter by provider status
+      responses:
+        "200":
+          description: List of providers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Provider"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/providers/{id}/health:
+    get:
+      operationId: getProviderHealth
+      summary: Get provider health status
+      description: Returns the current health status and latency of a specific provider.
+      tags:
+        - Providers
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Provider ID
+      responses:
+        "200":
+          description: Provider health status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderHealth"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/routing-rules:
+    post:
+      operationId: createRoutingRule
+      summary: Create a routing rule
+      description: Creates a new routing rule for payment orchestration.
+      tags:
+        - Routing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoutingRuleRequest"
+      responses:
+        "201":
+          description: Routing rule created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoutingRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    get:
+      operationId: listRoutingRules
+      summary: List routing rules
+      description: Returns all configured routing rules for the merchant.
+      tags:
+        - Routing
+      parameters:
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+          description: Filter by active status
+      responses:
+        "200":
+          description: List of routing rules
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RoutingRule"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/routing-decisions:
+    get:
+      operationId: listRoutingDecisions
+      summary: List routing decisions
+      description: Returns recent routing decisions showing which providers were selected and why.
+      tags:
+        - Routing
+      parameters:
+        - name: payment_intent_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Filter by payment intent ID
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: List of routing decisions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RoutingDecision"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/transactions:
+    get:
+      operationId: listTransactions
+      summary: List transactions
+      description: Returns a paginated list of transactions with filtering options.
+      tags:
+        - Transactions
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, succeeded, failed]
+          description: Filter by transaction status
+        - name: provider_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Filter by provider
+        - name: created_after
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Filter transactions created after this time
+        - name: created_before
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Filter transactions created before this time
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: List of transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Transaction"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/settlements:
+    get:
+      operationId: listSettlements
+      summary: List settlements
+      description: Returns a paginated list of provider settlements.
+      tags:
+        - Settlements
+      parameters:
+        - name: provider_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Filter by provider
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, processing, completed, failed]
+          description: Filter by settlement status
+        - name: settlement_date_from
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Filter settlements from this date
+        - name: settlement_date_to
+          in: query
+          schema:
+            type: string
+            format: date
+          description: Filter settlements up to this date
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: List of settlements
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Settlement"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/webhooks:
+    post:
+      operationId: receiveWebhook
+      summary: Receive a provider webhook
+      description: |
+        Endpoint for receiving webhook events from payment providers.
+        The signature is verified before processing.
+      tags:
+        - Webhooks
+      parameters:
+        - name: X-Provider-Name
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Name of the provider sending the webhook
+        - name: X-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Webhook signature for verification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Provider-specific webhook payload
+      responses:
+        "200":
+          description: Webhook received and acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received:
+                    type: boolean
+                    example: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Webhook signature verification failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: API key for merchant authentication
+
+  parameters:
+    PaymentIntentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Payment intent ID
+
+    PaymentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Payment ID
+
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+      description: Cursor for pagination (opaque string from previous response)
+
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      description: Number of items to return per page
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: "invalid_request"
+            message: "The request body contains invalid parameters"
+            details:
+              - field: "amount"
+                message: "must be greater than 0"
+
+    Unauthorized:
+      description: Authentication failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: "unauthorized"
+            message: "Invalid or missing API key"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: "not_found"
+            message: "The requested resource was not found"
+
+    Conflict:
+      description: Conflict with existing resource
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: "conflict"
+            message: "A resource with the same idempotency key already exists"
+
+    RateLimited:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: "rate_limited"
+            message: "Too many requests. Please retry after the specified time."
+
+  schemas:
+    CreatePaymentIntentRequest:
+      type: object
+      required:
+        - amount
+        - currency
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Payment amount in smallest currency unit (e.g., cents)
+          example: 50000
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          description: ISO 4217 currency code
+          example: "USD"
+        description:
+          type: string
+          maxLength: 500
+          description: Description of the payment
+          example: "Order #12345"
+        customer_id:
+          type: string
+          format: uuid
+          description: ID of the customer making the payment
+        payment_method_id:
+          type: string
+          format: uuid
+          description: ID of a saved payment method to use
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+          description: Key-value metadata for the payment
+          example:
+            order_id: "order_12345"
+        idempotency_key:
+          type: string
+          maxLength: 255
+          description: Unique key to ensure idempotent creation
+
+    PaymentIntent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique payment intent identifier
+        merchant_id:
+          type: string
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+          nullable: true
+        amount:
+          type: integer
+          format: int64
+          description: Amount in smallest currency unit
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [created, processing, authorized, captured, failed, refunded, partially_refunded, disputed, cancelled]
+        description:
+          type: string
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+        idempotency_key:
+          type: string
+        captured_amount:
+          type: integer
+          format: int64
+        refunded_amount:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ConfirmPaymentRequest:
+      type: object
+      properties:
+        payment_method_id:
+          type: string
+          format: uuid
+          description: Payment method to use for this payment
+        return_url:
+          type: string
+          format: uri
+          description: URL to redirect after 3DS or external authentication
+
+    CapturePaymentRequest:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Amount to capture (for partial capture). Defaults to full authorized amount.
+
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        payment_intent_id:
+          type: string
+          format: uuid
+        merchant_id:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [authorized, captured, refunded, partially_refunded, disputed]
+        captured_amount:
+          type: integer
+          format: int64
+        refunded_amount:
+          type: integer
+          format: int64
+        provider_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateRefundRequest:
+      type: object
+      required:
+        - payment_id
+        - amount
+      properties:
+        payment_id:
+          type: string
+          format: uuid
+          description: ID of the payment to refund
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Refund amount in smallest currency unit
+        reason:
+          type: string
+          maxLength: 500
+          description: Reason for the refund
+        idempotency_key:
+          type: string
+          maxLength: 255
+          description: Unique key to ensure idempotent refund creation
+
+    Refund:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        payment_id:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, succeeded, failed]
+        reason:
+          type: string
+        provider_refund_id:
+          type: string
+        idempotency_key:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Provider:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        display_name:
+          type: string
+        type:
+          type: string
+          enum: [payment_gateway, acquirer, aggregator, wallet]
+        status:
+          type: string
+          enum: [active, inactive, maintenance, deprecated]
+        supported_currencies:
+          type: array
+          items:
+            type: string
+        supported_countries:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+
+    ProviderHealth:
+      type: object
+      properties:
+        provider_id:
+          type: string
+          format: uuid
+        provider_name:
+          type: string
+        is_healthy:
+          type: boolean
+        latency_ms:
+          type: integer
+          description: Response latency in milliseconds
+        message:
+          type: string
+        checked_at:
+          type: string
+          format: date-time
+
+    CreateRoutingRuleRequest:
+      type: object
+      required:
+        - name
+        - priority
+        - conditions
+        - action
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          description: Human-readable name for the rule
+        priority:
+          type: integer
+          minimum: 0
+          description: Rule priority (lower number = higher priority)
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleCondition"
+          description: Conditions that must all be true for the rule to apply
+        action:
+          $ref: "#/components/schemas/RuleAction"
+        is_active:
+          type: boolean
+          default: true
+
+    RoutingRule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        priority:
+          type: integer
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleCondition"
+        action:
+          $ref: "#/components/schemas/RuleAction"
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    RuleCondition:
+      type: object
+      required:
+        - field
+        - operator
+        - value
+      properties:
+        field:
+          type: string
+          description: Field to evaluate (currency, amount, country, payment_method_type)
+          example: "currency"
+        operator:
+          type: string
+          enum: [eq, neq, gt, gte, lt, lte, in, not_in, contains, between]
+          example: "eq"
+        value:
+          type: string
+          description: Value to compare against
+          example: "USD"
+
+    RuleAction:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum: [direct, weighted, priority]
+          description: Type of routing action
+        provider_id:
+          type: string
+          format: uuid
+          description: Target provider (for direct routing)
+        providers:
+          type: array
+          items:
+            type: object
+            properties:
+              provider_id:
+                type: string
+                format: uuid
+              weight:
+                type: integer
+                minimum: 1
+          description: Weighted provider list (for weighted routing)
+        fallbacks:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Ordered fallback list (for priority routing)
+
+    RoutingDecision:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        payment_intent_id:
+          type: string
+          format: uuid
+        provider_id:
+          type: string
+          format: uuid
+        rule_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          description: Explanation of why this provider was selected
+        score:
+          type: number
+          format: double
+        latency_ms:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider_id:
+          type: string
+          format: uuid
+        provider_reference:
+          type: string
+        payment_attempt_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [authorization, capture, refund, void, chargeback]
+        status:
+          type: string
+        amount:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    Settlement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider_id:
+          type: string
+          format: uuid
+        merchant_id:
+          type: string
+          format: uuid
+        settlement_date:
+          type: string
+          format: date
+        amount:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, completed, failed]
+        provider_reference:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    Pagination:
+      type: object
+      properties:
+        next_cursor:
+          type: string
+          nullable: true
+          description: Cursor for the next page, null if no more results
+        has_more:
+          type: boolean
+          description: Whether there are more results available
+        total_count:
+          type: integer
+          description: Total number of matching records (when available)
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code
+          example: "invalid_request"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "The request body contains invalid parameters"
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                description: Field that caused the error
+              message:
+                type: string
+                description: Description of the field-level error
+          description: Detailed field-level errors (for validation failures)

@@ -1,0 +1,34 @@
+{
+  "id": "FEAT-005",
+  "type": "feat",
+  "description": "Implement database schema (SQL migrations), ledger system, reconciliation engine, OpenAPI specification, and unit tests for core payment logic",
+  "status": "completed",
+  "steps": [
+    "Create migrations/001_initial_schema.sql - Complete database schema with all tables: organizations, merchants, users, api_keys, customers, payment_methods, payment_intents, payment_attempts, payments, refunds, disputes, providers, provider_accounts, provider_transactions, routing_rules, routing_decisions, webhook_events, event_log, settlements, settlement_lines, reconciliation_records, risk_events, fraud_decisions, ledger_accounts, journal_entries, journal_lines, audit_log. Include all PKs, FKs, indexes, constraints, and comments",
+    "Create migrations/002_seed_providers.sql - Seed data for supported providers (Stripe, Razorpay, Cashfree, PayU, Adyen)",
+    "Create internal/ledger/ledger.go - Double-entry ledger implementation with debit/credit operations, journal entry creation, balance calculation, audit trail",
+    "Create internal/ledger/accounts.go - Ledger account types and chart of accounts for payment operations",
+    "Create internal/reconciliation/engine.go - Reconciliation engine that matches PAYOS records against provider settlement data, identifies: matched, unmatched, duplicate, partial settlement, fee mismatch, refund mismatch",
+    "Create internal/reconciliation/matcher.go - Transaction matching algorithms",
+    "Create api/openapi.yaml - Complete OpenAPI 3.0 specification covering all endpoints: payment-intents, payments, refunds, providers, routing-rules, routing-decisions, transactions, settlements, subscriptions, invoices with request/response schemas, error codes, authentication",
+    "Create internal/domain/payment_state_test.go - Unit tests for state machine transitions including illegal transition attempts",
+    "Create internal/routing/router_test.go - Unit tests for routing engine rule evaluation",
+    "Create internal/webhook/handler_test.go - Unit tests for webhook deduplication and processing",
+    "Create internal/ledger/ledger_test.go - Unit tests for double-entry ledger correctness",
+    "Create internal/middleware/idempotency_test.go - Unit tests for idempotency key handling"
+  ],
+  "acceptance_criteria": [
+    "SQL migrations are valid and create all required tables with proper constraints",
+    "Ledger implementation enforces double-entry principles (debits = credits)",
+    "Reconciliation engine correctly categorizes transaction matches",
+    "OpenAPI spec is valid YAML covering all documented endpoints",
+    "Unit tests pass: go test ./...",
+    "Tests cover state machine illegal transitions (double capture, etc.)"
+  ],
+  "verification": [
+    "Run: cd /projects/sandbox/nn && go test ./...",
+    "Validate OpenAPI spec file exists and is well-formed YAML"
+  ],
+  "blocked_reason": null,
+  "findings": "All tests pass. go build ./... and go test ./... both succeed. Middleware tests have ~3.5s delay due to Redis connection timeout (expected since no Redis server is running in test env). The middleware tests validate HTTP handler logic and hash functions without requiring a live Redis instance."
+}

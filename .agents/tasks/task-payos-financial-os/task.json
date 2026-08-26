@@ -1,0 +1,15 @@
+{
+  "task_id": "task-payos-financial-os",
+  "task_description": "Build PAYOS - a programmable financial operating system for internet businesses. Replace existing SupportNex content with comprehensive documentation (covering all 57 parts of company strategy, architecture, regulatory, competitive analysis) and working production-oriented code (Go backend, Next.js frontend, Docker, Terraform, CI/CD, database schemas, provider adapters, routing engine, webhook architecture, dashboard).",
+  "status": "completed",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005", "FEAT-006"],
+  "blocked_reason": null,
+  "verification": {
+    "build": "pass",
+    "tests": "pass",
+    "test_quality": "pass",
+    "docker_build": "skipped",
+    "semantic_review": "approved_v3",
+    "summary": "Go backend compiles cleanly (go build ./...), all 5 test packages pass (domain, ledger, middleware, routing, webhook). Next.js dashboard builds successfully. 36 comprehensive documentation files totaling ~19,651 lines. 34 Go source files. 20 TypeScript/TSX frontend files. 605 lines of SQL migrations. Tests exercise real logic. Semantic review approved after 3 passes (12 issues found and fixed across v1/v2, v3 approved with 2 non-blocking observations for production hardening)."
+  }
+}
